@@ -36,35 +36,6 @@ is flat, not rising. Reporting findings that *don't* survive scrutiny, right
 alongside the one that does, is the point: a screen that flags everything is
 worthless.
 
-## What this demonstrates
-
-- **Revising a flawed design after real feedback, not defending it.** An
-  external methodology review found that the original risk model's "absorption
-  gap" signal double-counted China re-export concentration as two supposedly
-  independent pieces of evidence. Rather than patch around it, the signal set
-  was redesigned, which surfaced a third genuine finding the flawed version had
-  masked. The full before/after reasoning is in
-  [`build_risk_score.sql`](src/build_risk_score.sql)'s revision note and
-  [`findings.md`](analysis/findings.md) Section 2.
-- **Data engineering under real-world constraints**: a resumable fetch pipeline
-  (retry-with-backoff on both HTTP error codes and raw network timeouts,
-  per-call caching) against a public API that rate-limits aggressively, built
-  after discovering live that the "obvious" paid-API path in the original
-  project plan was unnecessary.
-- **Auditable analytical logic**: the entire four-signal risk model lives in
-  one readable SQL file, not a black-box model. Anyone can check the math
-  against the conclusion.
-- **Catching your own mistakes before they become the finding.** Two
-  flow-direction bugs (pulling trade in the wrong direction) were caught in this
-  project: one before it reached the scoring stage, one after it had already
-  produced an incorrect chart and an incorrect claim in an earlier draft of the
-  memo. Both are documented, not quietly fixed and forgotten; see
-  [Notes from the build](#notes-from-the-build).
-- **Knowing when a finding doesn't hold up, and saying so precisely.** Two of
-  the three Elevated-tier flags are reported alongside the reasoning for why
-  they're less concerning than the third, rather than either suppressed or
-  inflated to match the headline.
-
 ## How it works
 
 Four-signal risk score per HS-code/hub combination, run against live UN
@@ -74,8 +45,9 @@ export control actions since October 2022:
 1. **Rate-of-growth gap**: corridor import growth vs. the hub's own overall
    trade growth, pre- vs. post-2022.
 2. **Retention gap**: hub imports minus ALL re-exports minus an estimated
-   domestic-consumption baseline (destination-agnostic; see the redesign note
-   above for why this used to be conflated with signal 3).
+   domestic-consumption baseline (destination-agnostic; see
+   [Notes from the build](#notes-from-the-build) for why this used to be conflated
+   with signal 3).
 3. **China concentration trend**: is the *share* of re-exports going to China
    both elevated and rising, independent of the retention gap's magnitude.
 4. **Event proximity**: does growth cluster right after a control date
@@ -161,9 +133,11 @@ project was built:
   fetch helper's `flow_code` parameter is no longer defaulted, specifically so
   this class of bug can't recur silently.
 - The original three-signal risk model conflated two different pieces of
-  evidence into one number (see "What this demonstrates" above), caught by
-  external review, not internally, and fixed by redesigning the signal rather
-  than patching the symptom.
+  evidence into one number: its "absorption gap" signal double-counted China
+  re-export concentration. Caught by external review, not internally, and fixed
+  by redesigning the signal rather than patching the symptom. The before/after
+  reasoning is in [`build_risk_score.sql`](src/build_risk_score.sql)'s revision
+  note and [`findings.md`](analysis/findings.md) Section 2.
 - The free Comtrade endpoint's rate-limit backoff only retried on HTTP error
   codes; a raw network read-timeout crashed a ~120-call fetch after 67 calls had
   already succeeded. Fixed to retry on connection-level exceptions too, not just
